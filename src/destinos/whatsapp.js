@@ -485,3 +485,17 @@ export async function entrarPorConvite(link) {
 export function nomeGrupoEmCache(jid) {
   return nomesGrupos.get(jid) || cacheGrupos.lista.find((g) => g.id === jid)?.nome || jid;
 }
+
+/** Publica um Status usando o mesmo aparelho conectado do Achadinhos. */
+export async function publicarStatusWhatsApp({ imagem, texto, destinatarios }) {
+  if (!config.whatsapp.ativo || !conectado || !sock) throw new Error('WhatsApp desconectado.');
+  if (!destinatarios.length) throw new Error('Status sem contatos configurados.');
+
+  const conteudo = imagem ? { image: imagem, caption: texto } : { text: texto };
+  const enviado = await sock.sendMessage('status@broadcast', conteudo, {
+    statusJidList: [...new Set(destinatarios)],
+    broadcast: true,
+  });
+  if (!enviado?.key?.id) throw new Error('Status sem confirmação de envio.');
+  return enviado.key.id;
+}

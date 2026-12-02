@@ -10,6 +10,7 @@ import { NOMES } from './lojas/index.js';
 import { listarAutomacoes, enviadosHoje } from './automacoes.js';
 import { processarMensagem } from './clone.js';
 import { registrarChatTelegram } from './telegramChats.js';
+import { encaminharParaStatus } from './statusTelegram.js';
 
 // Painel no privado do Telegram: o admin cola o link, vê a prévia e decide (postar, fila ou descartar).
 const pendentes = new Map();
@@ -182,7 +183,10 @@ export async function iniciarPainelTelegram() {
       const updates = await chamar('getUpdates', { offset, timeout: 30, allowed_updates: ['message', 'channel_post', 'my_chat_member', 'callback_query'] });
       for (const u of updates) {
         offset = u.update_id + 1;
-        if (u.message) tratarMensagem(u.message).catch((e) => console.error('[telegram]', e.message));
+        if (u.message) {
+          encaminharParaStatus(u.message);
+          tratarMensagem(u.message).catch((e) => console.error('[telegram]', e.message));
+        }
         if (u.channel_post) clonarDoTelegram(u.channel_post).catch((e) => console.error('[telegram] clone:', e.message));
         if (u.my_chat_member) registrarChatTelegram(u.my_chat_member.chat, { saiu: ['left', 'kicked'].includes(u.my_chat_member.new_chat_member?.status) });
         if (u.callback_query) tratarBotao(u.callback_query).catch((e) => console.error('[telegram]', e.message));
