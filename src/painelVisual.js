@@ -319,6 +319,13 @@ export function telaInicio(d) {
   </section>
 
   <section class="secao">
+    <div class="card" style="padding:18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <div style="flex:1"><h2>Status do WhatsApp</h2><p class="sub">Publique fotos de um grupo do Telegram no Status.</p></div>
+      <a class="btn sec" href="/status-telegram">Configurar Status</a>
+    </div>
+  </section>
+
+  <section class="secao">
     <div class="cab"><h2>Fila de ofertas</h2><span class="sub" style="margin:0;font-size:14px">cada automação pega daqui o que combina com as regras dela</span></div>
     <div class="card">${d.fila.length ? `<ul class="fila">${d.fila.slice(0, 30).map((o) => `<li>
       <span class="tag ${esc(o.loja)}">${esc(d.nomes[o.loja] || o.loja)}</span>
@@ -653,4 +660,38 @@ export function telaClone(d) {
   </form>
 </main>
 <script>(()=>{const f=document.getElementById('filtro');if(!f)return;f.addEventListener('input',()=>{const q=f.value.toLowerCase();document.querySelectorAll('#lista label').forEach(l=>l.style.display=l.textContent.toLowerCase().includes(q)?'':'none');});})()</script>`);
+}
+
+export function telaStatusTelegram(d) {
+  const grupos = [...d.grupos];
+  if (d.grupo && !grupos.some((chat) => chat.id === d.grupo)) grupos.push({ id: d.grupo, nome: d.grupo });
+  return pagina('Status do WhatsApp', `
+<header class="topo"><div class="in">
+  <div class="marca"><div class="logo">${ic('sacola')}</div>Bot de Achadinhos</div>
+  <a class="sair" href="/" style="margin-left:auto">${ic('voltar')}Voltar ao painel</a>
+</div></header>
+<main>
+  <h1>Status do WhatsApp</h1>
+  <p class="sub">As fotos novas e suas legendas vão direto para o Status pela conexão do Achadinhos.</p>
+  ${d.salvo ? '<div class="aviso ok" role="status">Configuração salva.</div>' : ''}
+  ${d.erro ? `<div class="aviso" role="alert">${esc(d.erro)}</div>` : ''}
+  ${!d.conectado ? '<div class="aviso">O WhatsApp está desconectado. Quando ele conectar, o envio pode começar se estiver ativado.</div>' : ''}
+  <form action="/status-telegram" method="post" class="card secao" style="padding:18px;display:grid;gap:16px">
+    <div>
+      <label class="l" for="status-grupo">Grupo do Telegram</label>
+      <select class="in" id="status-grupo" name="grupo">
+        <option value="">Selecione um grupo</option>
+        ${grupos.map((chat) => `<option value="${esc(chat.id)}" ${chat.id === d.grupo ? 'selected' : ''}>${esc(chat.nome)} · ${esc(chat.id)}</option>`).join('')}
+      </select>
+      ${!d.grupos.length ? '<span class="ajuda">Adicione o bot ao grupo e envie uma mensagem que ele possa ler. Depois, recarregue esta página.</span>' : ''}
+    </div>
+    <div>
+      <label class="l" for="status-contatos">Quem vai ver o Status</label>
+      <textarea class="in" id="status-contatos" name="contatos" rows="3" placeholder="5511999999999">${esc(d.contatos.join(', '))}</textarea>
+      <span class="ajuda">Informe os números com DDI e DDD, separados por vírgula ou um por linha.</span>
+    </div>
+    <label class="switch"><input type="checkbox" name="ativo" value="true" ${d.ativo ? 'checked' : ''}> Publicar fotos automaticamente</label>
+    <div class="salvar"><button class="btn">Salvar configuração</button></div>
+  </form>
+</main>`);
 }

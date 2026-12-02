@@ -2,11 +2,6 @@ import { config } from './config.js';
 import { chamar } from './destinos/telegram.js';
 import { publicarStatusWhatsApp } from './destinos/whatsapp.js';
 
-const origem = process.env.STATUS_TELEGRAM_GRUPO?.trim();
-const destinatarios = (process.env.STATUS_WHATSAPP_CONTATOS || '').split(',')
-  .map((numero) => numero.trim().replace(/^\+/, ''))
-  .filter((numero) => /^[1-9]\d{7,14}$/.test(numero))
-  .map((numero) => `${numero}@s.whatsapp.net`);
 const limiteFoto = 5 * 1024 * 1024;
 
 let fila = Promise.resolve();
@@ -31,20 +26,23 @@ async function baixarFoto(foto) {
 }
 
 export function encaminharParaStatus(mensagem) {
+  const ajuste = config.statusTelegram;
   const chat = mensagem.chat;
-  if (!origem || !destinatarios.length || String(chat?.id) !== origem ||
-      !['group', 'supergroup'].includes(chat?.type) ||
+  if (!ajuste.ativo || !ajuste.grupo || !ajuste.contatos.length ||
+      String(chat?.id) !== ajuste.grupo || !['group', 'supergroup'].includes(chat?.type) ||
       mensagem.has_protected_content || chat.has_protected_content) return;
 
   const foto = mensagem.photo?.at(-1);
-  const texto = (foto ? mensagem.caption : mensagem.text)?.trim() || '';
-  if (!foto && (!texto || texto.startsWith('/'))) return;
+  if (!foto) return;
 
   fila = fila.then(async () => {
-    const imagem = foto ? await baixarFoto(foto) : undefined;
-    await publicarStatusWhatsApp({ imagem, texto, destinatarios });
+    if (config.statusTelegram !== ajuste) return;
+    const imagem = await baixarFoto(foto);
+    if (config.statusTelegram !== ajuste) return;
+    const destinatarios = ajuste.contatos.map((numero) => `${numero}@s.whatsapp.net`);
+    await publicarStatusWhatsApp({ imagem, texto: mensagem.caption || '', destinatarios });
   }).catch((erro) => {
-    console.error('[status-telegram] Falha ao publicar a mensagem', mensagem.message_id, erro.name);
+    console.error('[status-telegram] Falha ao publicar a foto', mensagem.message_id, erro.name);
   });
   return fila;
 }

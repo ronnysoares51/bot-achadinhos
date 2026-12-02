@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { config, ARQUIVO_CONFIG, lerConfigSalva } from './config.js';
+import { config, ARQUIVO_CONFIG, lerConfigSalva, separarContatosStatus, contatoStatusValido } from './config.js';
 import { statusWhatsApp, listarGrupos, desconectarWhatsApp, entrarPorConvite, testarEnvio, nomeGrupoEmCache } from './destinos/whatsapp.js';
 import { listarChatsTelegram } from './telegramChats.js';
 import { listarAutomacoes, obterAutomacao, salvarAutomacao, excluirAutomacao, alternarAutomacao, normalizar } from './automacoes.js';
@@ -11,7 +11,7 @@ import { publicar } from './publicar.js';
 import { MODELO_PADRAO } from './formatar.js';
 import { diaLocal } from './publicar.js';
 import { NOMES } from './lojas/index.js';
-import { CHAVES, SECRETOS, telaLogin, telaInicio, telaSalvo, telaAutomacao, telaLojas, telaClone } from './painelVisual.js';
+import { CHAVES, SECRETOS, telaLogin, telaInicio, telaSalvo, telaAutomacao, telaLojas, telaClone, telaStatusTelegram } from './painelVisual.js';
 import { gerarMeliLaUm, normalizarCookies, linkDeProdutoParaTeste } from './lojas/mlLinkbuilder.js';
 
 export { CAMPOS } from './painelVisual.js';
@@ -196,6 +196,42 @@ export function iniciarPainelWeb() {
         if (!fs.existsSync(png)) return enviar(404, 'sem QR');
         res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
         return fs.createReadStream(png).pipe(res);
+      }
+
+      if (url.pathname === '/status-telegram' && req.method === 'GET') {
+        return enviar(200, telaStatusTelegram({
+          ...config.statusTelegram,
+          grupos: listarChatsTelegram().filter((chat) => chat.tipo === 'grupo'),
+          conectado: statusWhatsApp().conectado,
+          salvo: url.searchParams.has('salvo'),
+        }));
+      }
+
+      if (url.pathname === '/status-telegram' && req.method === 'POST') {
+        const form = await lerForm(req);
+        const grupo = String(form.get('grupo') || '').trim();
+        const contatos = [...new Set(separarContatosStatus(form.get('contatos')))];
+        const ativo = form.get('ativo') === 'true';
+        const grupos = listarChatsTelegram().filter((chat) => chat.tipo === 'grupo');
+        const grupoValido = !grupo || grupos.some((chat) => chat.id === grupo) || grupo === config.statusTelegram.grupo;
+        let erro;
+        if (!grupoValido || (grupo && !/^-\d{1,16}$/.test(grupo))) erro = 'Escolha um grupo do Telegram na lista.';
+        else if (!contatos.every(contatoStatusValido)) erro = 'Confira os números dos contatos e inclua DDI e DDD.';
+        else if (ativo && (!grupo || !contatos.length)) erro = 'Escolha um grupo e informe os contatos para ativar.';
+        if (erro) {
+          return enviar(400, telaStatusTelegram({ grupo, contatos, ativo, grupos, conectado: statusWhatsApp().conectado, erro }));
+        }
+
+        const atual = lerConfigSalva();
+        Object.assign(atual, {
+          STATUS_TELEGRAM_ATIVO: String(ativo),
+          STATUS_TELEGRAM_GRUPO: grupo,
+          STATUS_WHATSAPP_CONTATOS: contatos.join(','),
+        });
+        fs.mkdirSync(path.dirname(ARQUIVO_CONFIG), { recursive: true });
+        fs.writeFileSync(ARQUIVO_CONFIG, JSON.stringify(atual, null, 2), { mode: 0o600 });
+        config.statusTelegram = { grupo, contatos, ativo };
+        return enviar(303, '', { Location: '/status-telegram?salvo=1' });
       }
 
       if (url.pathname === '/clone' && req.method === 'GET') {

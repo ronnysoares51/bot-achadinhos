@@ -17,14 +17,26 @@ export function lerConfigSalva() {
     return {};
   }
 }
-for (const [k, v] of Object.entries(lerConfigSalva())) {
+const valoresSalvos = lerConfigSalva();
+for (const [k, v] of Object.entries(valoresSalvos)) {
   if (v !== undefined && v !== null && String(v) !== '') process.env[k] = String(v);
 }
 
 const lista =(v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
 const num = (v, padrao) => (v === undefined || v === '' ? padrao : Number(v));
 
+export const separarContatosStatus = (valor) => String(valor || '').split(/[,;\n]+/)
+  .map((numero) => numero.trim()).filter(Boolean)
+  .map((numero) => numero.replace(/[()+\s-]/g, ''));
+export const contatoStatusValido = (numero) => /^[1-9]\d{7,14}$/.test(numero);
+
 export const config = {
+  statusTelegram: {
+    ativo: process.env.STATUS_TELEGRAM_ATIVO === 'true',
+    grupo: String(valoresSalvos.STATUS_TELEGRAM_GRUPO ?? process.env.STATUS_TELEGRAM_GRUPO ?? '').trim(),
+    contatos: separarContatosStatus(valoresSalvos.STATUS_WHATSAPP_CONTATOS ?? process.env.STATUS_WHATSAPP_CONTATOS)
+      .filter(contatoStatusValido),
+  },
   telegram: {
     token: process.env.TELEGRAM_BOT_TOKEN || '',
     // Canais/grupos onde as ofertas são publicadas (o bot precisa ser admin).
